@@ -1,0 +1,62 @@
+[
+  {
+    "server_time": "1796258917.693911",
+    "bin_id": "bin-1",
+    "location": "Lab hallway",
+    "seq": "86",
+    "uptime_ms": "446931",
+    "distance_cm": "16.2",
+    "raw_median_cm": "",
+    "fill_pct": "66.2",
+    "level": "75%",
+    "empty_cm": "36.4",
+    "full_cm": "5.9",
+    "valid_ratio": "1.0",
+    "rssi": "-52"
+  },
+  {
+    "server_time": "1796258922.6927",
+    "bin_id": "bin-1",
+    "location": "Lab hallway",
+    "seq": "87",
+    "uptime_ms": "451931",
+    "distance_cm": "16.7",
+    "raw_median_cm": "",
+    "fill_pct": "64.7",
+    "level": "75%",
+    "empty_cm": "36.4",
+    "full_cm": "5.9",
+    "valid_ratio": "1.0",
+    "rssi": "-52"
+  },
+  {
+    "server_time": "1796258927.693892",
+    "bin_id": "bin-1",
+    "location": "Lab hallway",
+    "seq": "88",
+    "uptime_ms": "456931",
+    "distance_cm": "15.7",
+    "raw_median_cm": "",
+    "fill_pct": "67.7",
+    "level": "75%",
+    "empty_cm": "36.4",
+    "full_cm": "5.9",
+    "valid_ratio": "1.0",
+    "rssi": "-54"
+  },
+  {
+    "server_time": "1796258932.6918972",
+    "bin_id": "bin-1",
+    "location": "Lab hallway",
+    "seq": "89",
+    "uptime_ms": "461931",
+    "distance_cm": "16.3",
+    "raw_median_cm": "",
+    "fill_pct": "65.9",
+    "level": "75%",
+    "empty_cm": "36.4",
+    "full_cm": "5.9",
+    "valid_ratio": "1.0",
+    "rssi": "-54"
+  }
+]

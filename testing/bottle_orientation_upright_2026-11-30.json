@@ -1,0 +1,83 @@
+{
+  "test": "Water bottle orientation functional comparison",
+  "date": "2026-11-30",
+  "condition": "upright",
+  "source": "Arduino IDE Serial Monitor",
+  "empty_cm": 36.4,
+  "full_cm": 5.9,
+  "notes": "Nine consecutive observed serial samples. No independent distance reference. This is not an accuracy test. Horizontal condition recorded separately.",
+  "samples": [
+    {
+      "uptime_ms": 626403,
+      "raw_median_cm": 32.5,
+      "filtered_cm": 24.9,
+      "fill_pct": 37.6,
+      "level": "25%",
+      "valid_ratio": 1.0
+    },
+    {
+      "uptime_ms": 627403,
+      "raw_median_cm": 32.2,
+      "filtered_cm": 27.1,
+      "fill_pct": 30.4,
+      "level": "25%",
+      "valid_ratio": 1.0
+    },
+    {
+      "uptime_ms": 628403,
+      "raw_median_cm": 16.8,
+      "filtered_cm": 24.0,
+      "fill_pct": 40.5,
+      "level": "25%",
+      "valid_ratio": 1.0
+    },
+    {
+      "uptime_ms": 629403,
+      "raw_median_cm": 16.8,
+      "filtered_cm": 21.9,
+      "fill_pct": 47.6,
+      "level": "25%",
+      "valid_ratio": 1.0
+    },
+    {
+      "uptime_ms": 630403,
+      "raw_median_cm": 16.8,
+      "filtered_cm": 20.4,
+      "fill_pct": 52.6,
+      "level": "25%",
+      "valid_ratio": 1.0
+    },
+    {
+      "uptime_ms": 631403,
+      "raw_median_cm": 18.2,
+      "filtered_cm": 19.7,
+      "fill_pct": 54.7,
+      "level": "50%",
+      "valid_ratio": 1.0
+    },
+    {
+      "uptime_ms": 632403,
+      "raw_median_cm": 16.8,
+      "filtered_cm": 18.8,
+      "fill_pct": 57.6,
+      "level": "50%",
+      "valid_ratio": 1.0
+    },
+    {
+      "uptime_ms": 633403,
+      "raw_median_cm": 18.2,
+      "filtered_cm": 18.6,
+      "fill_pct": 58.2,
+      "level": "50%",
+      "valid_ratio": 1.0
+    },
+    {
+      "uptime_ms": 634403,
+      "raw_median_cm": 32.5,
+      "filtered_cm": 22.8,
+      "fill_pct": 44.6,
+      "level": "50%",
+      "valid_ratio": 1.0
+    }
+  ]
+}
