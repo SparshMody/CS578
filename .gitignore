@@ -2,3 +2,5 @@ server/logs/
 __pycache__/
 *.pyc
 .DS_Store
+firmware/SmartBin/local_config.h
+testing/observations.csv

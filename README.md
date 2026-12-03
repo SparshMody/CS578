@@ -1,243 +1,184 @@
-# Smart Trash Bin – Fill-Level Monitoring System
-**CS 578 Wireless Networks · Group 15** – Hongzhen Xu, Sparsh Mody, Chinmay Patel
+# Wireless Smart Trash Bin Fill-Level Monitoring System
 
-> 👉 **New to this? Open [START_HERE.md](START_HERE.md)**. It's a step-by-step setup guide for our exact parts (ESP32 + US-100 + Dupont wires). With the **US-100 at 3.3 V** you don't need the voltage divider described below.
+CS 578 · Group 15
 
-An ultrasonic sensor on the lid measures the distance to the trash surface. An ESP32 filters that, estimates the fill level, classifies it as **25% / 50% / 75% / Full**, and sends it over **Wi-Fi** to a **web dashboard on a laptop**. The dashboard shows the last update time and flags **stale** data.
+Hongzhen Xu · Sparsh Mody · Chinmay Patel
 
+A classroom prototype that uses an ultrasonic sensor and an ESP32 to estimate trash height and send the estimated fill level over Wi-Fi to a web dashboard. The goal is to help maintenance staff identify bins that may need collection without checking every bin in person.
+
+The prototype monitors one bin. Its percentage is a **height-based estimate**, not a measurement of the total volume of trash. A tall object directly below the sensor can produce a high estimate even when most of the bin is empty.
+
+## How It Works
+
+```mermaid
+flowchart LR
+    A[US-100 sensor] -->|Distance| B[ESP32]
+    B -->|Fill status over Wi-Fi| C[Python server]
+    C --> D[Web dashboard]
+    C --> E[CSV log]
 ```
-USB power ──► Ultrasonic sensor ◄─trigger/echo─► ESP32 ──Wi-Fi HTTP POST (JSON)──► Laptop: server.py + dashboard
-```
 
-## What's in this folder
+The sensor points down from the top of the bin. The ESP32 averages valid distance readings, calculates an estimated fill percentage, and sends the result to the laptop about every five seconds. The Python server stores readings and serves the dashboard.
 
-| Path | What it is | Plan step |
-|---|---|---|
-| `firmware/SmartBin/SmartBin.ino` | ESP32 code: sensing, filtering, calibration, classification, Wi-Fi | 02, 03, 04 |
-| `server/server.py` | Laptop server (Python standard library only, nothing to install) | 04 |
-| `server/dashboard.html` | Live dashboard plus a **Test mode** panel for recording ground truth | 04, 05 |
-| `tools/simulate_bins.py` | Fake bins, so the dashboard can be built and demoed before the hardware works | 04 |
-| `testing/analyze_results.py` | Accuracy, confusion matrix, per-arrangement results, charts | 05 |
-| `testing/link_and_stability_stats.py` | Packet delivery, RSSI, update gaps, level flicker | 05 |
-| `testing/results_template.csv` | Column layout for test samples, in case you log by hand | 05 |
+## What We Built
 
----
+- ESP32 firmware for a US-100 ultrasonic sensor.
+- Saved empty and full calibration references.
+- Wi-Fi transmission to a local Python server.
+- A single-bin dashboard with distance, estimated fill, reported category, Wi-Fi signal, valid-reading ratio, and recent history.
+- An animated bin whose water-like fill rises and falls with the estimate and changes color.
+- A stale-data indicator when no new reading arrives for more than 20 seconds.
+- Test mode with live observation recording and a hardware-free browser simulation.
+- English test records and selected measurement samples.
 
-## 01 · Research & design (everyone)
+## Hardware and Wiring
 
-### Bill of materials
-| Qty | Part | Notes |
-|---|---|---|
-| 1 | ESP32 dev board (ESP32-WROOM-32 DevKit) | Wi-Fi built in |
-| 1 | Ultrasonic sensor: **HC-SR04P** or RCWL-1601 (3.3 V-safe) *or* HC-SR04 (5 V) | The plain HC-SR04 needs the voltage divider below. JSN-SR04T is waterproof but has a ~20 cm blind zone |
-| 2 | Resistors, 1 kΩ + 2 kΩ (only for the 5 V HC-SR04) | ECHO level shifter |
-| 1 | Breadboard + jumper wires | |
-| 1 | USB cable + USB power bank or charger | Powers everything (slide 3) |
-| 1 | Trash bin, ~40–80 cm deep | Wider bins mean fewer echoes off the walls |
-| – | Mounting: tape, zip ties or a 3D-printed bracket; tape measure; ruler | |
-| – | Test "trash": paper, crumpled bags, boxes, bottles, cloth | For the arrangement tests |
+| Item | Quantity | Purpose |
+|---|---:|---|
+| ESP32-WROOM development board | 1 | Read the sensor and send data over Wi-Fi |
+| US-100 ultrasonic sensor | 1 | Measure distance to a surface inside the bin |
+| Female-to-female jumper wires | 4 | Connect the sensor to the board |
+| USB data cable matching the board | 1 | Upload firmware and supply power |
+| Small bin and a laptop | 1 each | Physical setup and dashboard server |
 
-### Fill-level categories (decided)
-Fill % = (empty distance − measured distance) / (empty distance − full-line distance) × 100
+Disconnect USB power before changing wiring. Remove the mode jumper on the back of the US-100 to use trigger/echo mode.
 
-| Fill % | Reported level |
+| US-100 | ESP32 |
 |---|---|
-| < 37.5 | **25%** (this means "25% or less") |
-| 37.5 – 62.5 | **50%** |
-| 62.5 – 87.5 | **75%** |
-| ≥ 87.5 | **Full** (needs emptying) |
-
-Each fill % is rounded to the nearest level. The "Full line" is the height where staff should empty the bin, and you set it during calibration. To change the categories, edit `LEVEL_BOUNDS` and `LEVEL_NAMES` in the firmware.
-
----
-
-## 02 · Hardware assembly (Sparsh)
-
-### Wiring
-| Sensor pin | ESP32 pin |
-|---|---|
-| VCC | **VIN / 5V** for the HC-SR04; **3V3** for the HC-SR04P or RCWL-1601 |
+| VCC | 3V3 |
 | GND | GND |
-| TRIG | **GPIO 5** |
-| ECHO | **GPIO 18**. For the 5 V HC-SR04 it **must** go through a divider: |
+| Trig/TX | GPIO5 / D5 |
+| Echo/RX | GPIO18 / D18 |
 
-```
-HC-SR04 ECHO ──[1 kΩ]──┬── GPIO 18
-                       │
-                     [2 kΩ]
-                       │
-                      GND          (5 V × 2/3 ≈ 3.3 V – protects the ESP32)
-```
+Use the printed pin labels. This setup uses a US-100 powered at 3.3 V; the wiring must not be assumed suitable for other sensor models.
 
-### Mounting
-- Mount the sensor at the **center of the lid's underside, pointing straight down**. Tilt produces wrong distances.
-- The beam is a cone of about 15°. If readings jump around in an empty bin, the walls are reflecting the signal. Move the sensor closer to the center or use a wider bin.
-- Keep the full line **at least 5 cm below the sensor**, because the sensor can't measure anything closer than that.
-- Take photos of the mounting for the presentation.
+Mount the sensor securely at the top of the bin, pointing down. Keep hands and wires out of its path. Keep the mounting position unchanged after calibration.
 
----
+## Run the Project
 
-## 03 · Detection algorithm (Hongzhen, with Sparsh for calibration)
+### 1. Start the server
 
-### Flashing the ESP32
-1. Install the Arduino IDE. In Boards Manager, install **"esp32 by Espressif"**.
-2. Open `firmware/SmartBin/SmartBin.ino`. In **USER SETTINGS**, fill in `WIFI_SSID`, `WIFI_PASSWORD`, `SERVER_URL` (the laptop's IP, see step 04), `BIN_ID` and `BIN_LOCATION`.
-3. Select the board **ESP32 Dev Module** and the right COM port, then click Upload. If it hangs on "Connecting…", hold BOOT.
-4. Open Serial Monitor at **115200** and type `h` to see the commands.
+Install Python 3.8 or newer. No additional Python packages are needed. From the repository root, run:
 
-> **Wi-Fi note:** the ESP32 only connects to **2.4 GHz** networks. It **can't log in to SDSU's eduroam (WPA2-Enterprise)** with this code. Use a phone hotspot or a home router, and put the laptop on the same network.
-
-### How the algorithm works (use this to explain it on the slides)
-1. **Burst + median.** Each second the ESP32 sends 7 pings, 60 ms apart. It discards invalid echoes (none, < 2 cm or > 400 cm) and takes the **median**, which removes outliers like a single echo off a wall. If fewer than half the pings are valid, it skips that cycle and keeps the last state.
-2. **Exponential moving average** (α = 0.3). This smooths the remaining noise.
-3. **Distance → fill %** using the calibrated empty and full distances, clamped to 0–100.
-4. **Hysteresis (±4%).** To change level, the reading must pass a boundary by 4 points. This stops flicker right at a boundary.
-5. **Confirmation count (3).** The new level has to hold for 3 measurements in a row before it's reported. A hand reaching in or a lid bump won't change the status.
-6. **Send.** The ESP32 sends a JSON status right away when the level changes, and otherwise every 5 s as a heartbeat.
-
-On the slides, steps 1–2 and 4–5 are the answer to **"Stable readings"**.
-
-### Calibration procedure (slide 4: "Calibration")
-1. Mount the sensor in its final position and close the lid on the **empty** bin. Type **`e`** in Serial Monitor, or hold BOOT for 3 s. This sets the **empty reference**.
-2. Hold a flat piece of cardboard level at the **"needs emptying" height**, then type **`f`**. This sets the **full line**.
-3. Type **`s`** to check the values. They're saved to flash and survive a power cycle. `r` resets them to the defaults.
-4. Write down the empty and full distances and the bin's inner depth for the report.
-
-Every second the Serial Monitor also prints a `CSV,...` line (median, filtered, fill %, level). You can copy it into a spreadsheet to plot raw vs. filtered readings, which makes a good slide.
-
----
-
-## 04 · Wireless & dashboard (Chinmay)
-
-### Run the server on the laptop
 ```bash
-cd server
-python3 server.py            # options: --port 8000  --stale 20
-```
-- Open **http://localhost:8000**.
-- Find the laptop's IP address: run `ipconfig` on Windows, or `ipconfig getifaddr en0` / `ip a` on Mac/Linux. Put `http://<that IP>:8000/api/update` into `SERVER_URL` in the firmware.
-- If the ESP32's POST fails, **allow Python through the laptop firewall** for private networks.
-
-### Without hardware
-```bash
-python3 tools/simulate_bins.py          # 3 fake bins; bin-3 stops after 30 s → shows STALE
+python3 server/server.py
 ```
 
-### What the dashboard shows (slide 4: "Connection reliability")
-For each bin: the level badge, a fill graphic, estimated fill %, distance, **last update time ("x s ago" + timestamp)**, Wi-Fi RSSI, valid-ping ratio, **missed packets** (worked out from sequence-number gaps), and a fill-history line.
-If no update has arrived for **20 s** (4 missed heartbeats), the badge changes to **STALE** and a warning appears. Everything that arrives is logged to `server/logs/readings.csv`.
+Open [http://localhost:8000](http://localhost:8000). Keep the terminal running. On Windows, use `python` if that is the installed command.
 
-### Message format (ESP32 → server)
-`POST /api/update`
-```json
-{"bin_id":"bin-1","location":"Lab hallway","seq":42,"uptime_ms":210345,
- "distance_cm":31.2,"raw_median_cm":31.0,"fill_pct":55.4,"level":"50%",
- "empty_cm":60.0,"full_cm":8.0,"valid_ratio":1.00,"rssi":-58}
-```
+### 2. Configure and upload the firmware
 
----
+1. Install Arduino IDE and the **esp32 by Espressif Systems** board package. We compiled and uploaded the current firmware using version **2.0.17**.
+2. Copy `firmware/SmartBin/local_config.example.h` to `firmware/SmartBin/local_config.h`.
+3. Enter your Wi-Fi name, password, and server URL in the local copy:
 
-## 05 · Performance testing (Chinmay leads; everyone helps)
+   ```cpp
+   const char* WIFI_SSID = "YOUR_WIFI_NAME";
+   const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
+   const char* SERVER_URL = "http://YOUR_LAPTOP_LAN_IP:8000/api/update";
+   ```
 
-### Test A – Classification accuracy under different trash arrangements (the main result)
-**Ground truth.** With a ruler, measure the trash height from the bin bottom at **5 points** (center + 4 quadrants) and average them.
-True fill % = average height / (bin depth − full-line distance from the lid) × 100. Map it to a level using the table in step 01.
+4. Connect the laptop and ESP32 to the same local network. The ESP32 uses 2.4 GHz Wi-Fi. This firmware does not implement campus eduroam authentication.
+5. Open `firmware/SmartBin/SmartBin.ino`, select **ESP32 Dev Module** and the USB serial port, and upload. If connecting stalls, hold BOOT until writing begins.
+6. Open Serial Monitor at **115200 baud**. Send `s` to check calibration and Wi-Fi status.
 
-**Arrangements** (these are in the Test-mode dropdown):
-`flat` · `piled-center` (a peak under the sensor) · `piled-side` (a peak away from the sensor) · `bulky-items` (boxes or bottles with gaps) · `bag-crumpled` · `soft-fabric` (sound-absorbing)
+Replace `YOUR_LAPTOP_LAN_IP` with the laptop's actual Wi-Fi IP address. `localhost` in the firmware would refer to the ESP32, not the laptop. Allow the Python server through the local firewall if required. Upload again after changing the local configuration.
 
-**Matrix.** 4 levels × 6 arrangements × **5 trials = 120 samples**. Rearrange the trash between trials.
+`local_config.h` is ignored by Git. Only the placeholder example is included in this repository.
 
-**Procedure for each sample:**
-1. Arrange the trash, close the lid, and **wait ~10 s** for the filter to settle.
-2. On the dashboard, open **Test mode** and choose the bin, arrangement, true level and true fill %.
-3. Click **Record sample**. This saves the true and reported values to `testing/results.csv`. The server refuses stale readings.
+### 3. Calibrate the bin
 
-**Analyze:**
-```bash
-python3 testing/analyze_results.py        # writes results_summary.md (+ PNG charts if matplotlib is installed)
-```
-You get overall accuracy, accuracy per arrangement and per level, a confusion matrix, over- vs. under-estimates, and fill % error.
+1. Fix the sensor in place and empty the bin. Send `e` in Serial Monitor to save the empty distance.
+2. Place a flat surface at the intended full line, at least 5 cm below the sensor. Send `f` to save the full reference.
+3. Send `s` to confirm both values. The empty distance must exceed the full reference by more than 5 cm.
 
-**What to expect, so you can explain it:** the sensor measures the **closest point under its beam**. A `piled-center` arrangement will over-estimate and `piled-side` will under-estimate. Soft or angled surfaces can absorb or deflect the echo, which shows up as a low valid-ping ratio. Those are your "uneven trash surfaces" findings.
+Calibration is saved in the ESP32's flash memory. Our test mounting used **36.4 cm empty** and **5.9 cm full**. These values apply to that setup; recalibrate when the sensor position or bin changes.
 
-### Test B – Reading stability
-Leave the bin untouched for **10 min** at a level near a boundary, for example about 60%. Then run
-`python3 testing/link_and_stability_stats.py --since "YYYY-MM-DD HH:MM:SS" --until "..."`
-The goal is **0 level changes**. For a comparison slide, repeat with `HYSTERESIS_PCT = 0` and `CONFIRM_COUNT = 1` (filtering off) and show the difference.
-
-### Test C – Wi-Fi link quality (the wireless part of the course)
-Put the bin at **1, 5, 10, 20 m** and behind 1–2 walls, **3 min each**. Note the start and end time of each run. For each position, run `link_and_stability_stats.py` with `--since/--until` and record the **mean RSSI, packet delivery ratio and max update gap**. Plot RSSI vs. distance.
-
-### Test D – Stale-data detection
-While data is flowing, unplug the ESP32 or turn off the hotspot. Time how long it takes until **STALE** appears. With the defaults this should be about 20 s. Then restore power and time how long it takes for the ESP32 to reconnect (it retries every 10 s) and for the warning to clear.
-
-### Results table for the slides
-| Metric | Value |
+| Serial command | Action |
 |---|---|
-| Overall classification accuracy (120 samples) | |
-| Worst arrangement / its accuracy | |
-| Mean fill % error | |
-| Level changes in 10-min static test (filter on / off) | |
-| Packet delivery ratio @ 1 m / 10 m / 20 m | |
-| RSSI @ 1 m / 10 m / 20 m | |
-| Time to STALE flag / time to recover | |
+| `e` | Measure and save the empty distance |
+| `f` | Measure and save the full reference |
+| `s` | Print calibration, latest reading, and Wi-Fi status |
+| `r` | Reset references to defaults: 60 cm empty / 8 cm full |
+| `h` | Show available commands |
 
----
+For a detailed walkthrough, see [START_HERE.md](START_HERE.md).
 
-## 06 · Integration & demonstration (everyone)
+## Fill Calculation
 
-### Live demo script (~3 min)
-1. Show the dashboard with the bin empty: **25%**, updated "1 s ago".
-2. Add trash in stages. The level goes to 50%, then 75%, then **Full**, and the board LED lights up.
-3. Reach a hand in briefly. The level **doesn't flicker**, thanks to confirmation and hysteresis.
-4. Pile trash to one side. The estimate is wrong, which shows a known limitation.
-5. Unplug the ESP32. After about 20 s the card shows **STALE**.
-6. Plug it back in. It reconnects and the warning clears.
+```text
+fill (%) = (empty distance - measured distance)
+           / (empty distance - full reference) * 100
+```
 
-**Backup:** if the Wi-Fi in the room fails, use a phone hotspot. If everything fails, run `simulate_bins.py` and show a recorded video of the hardware.
+The result is limited to 0–100%. With the tested references, a distance of 21.15 cm corresponds to 50%.
 
-### Final presentation outline (about 10 slides, extending your proposal deck)
-1. Title
-2. Problem & goal (reuse slide 2)
-3. System architecture (reuse the slide 3 diagram) + a photo of the real build
-4. Hardware & wiring (photo, the divider, sensor mounting)
-5. Algorithm: median → EMA → fill % → hysteresis + confirmation (a raw vs. filtered plot from the serial CSV)
-6. Wireless design: HTTP POST over Wi-Fi, 5 s heartbeat, sequence numbers, stale detection
-7. Dashboard screenshot
-8. Results: accuracy by arrangement (chart) + confusion matrix
-9. Results: stability (filter on/off) + Wi-Fi RSSI and delivery ratio vs. distance
-10. Limitations & future work, then the demo
+About once per second, the firmware takes five measurements, rejects missing echoes and distances outside 2–400 cm, and averages the valid readings. At least three valid readings are required. A reported category changes after three consecutive valid cycles select the same category.
 
-### Limitations to state honestly
-- A single-point sensor can't see an uneven surface. It measures the peak under the beam, not the average fill.
-- Soft or angled trash can absorb or deflect the ultrasound. Temperature changes the speed of sound slightly (about 0.17% per °C).
-- Wi-Fi is 2.4 GHz WPA2-Personal only. It needs infrastructure and isn't power-efficient enough for battery use.
-- HTTP has no authentication or encryption. A real deployment would need TLS and per-device keys.
-- The server keeps the latest state in memory; only the CSV log survives a restart.
-
-### Future work ideas
-Several sensors or a ToF array (VL53L5CX) for a surface map · deep sleep + battery operation · LoRa/LoRaWAN or BLE for longer range or lower power · MQTT broker · a temperature-compensated speed of sound · route optimization for staff
-
----
-
-## Team checklist
-| Who | Task | Done |
+| Numeric estimate | Reported category | Dashboard fill color |
 |---|---|---|
-| Sparsh | Buy/collect parts; wire the sensor (divider!); mount it on the lid | ☐ |
-| Sparsh | Calibrate empty and full; record the distances and bin depth | ☐ |
-| Hongzhen | Flash the firmware; verify the serial CSV; tune `EMA_ALPHA`, `HYSTERESIS_PCT`, `CONFIRM_COUNT` | ☐ |
-| Hongzhen | Raw-vs-filtered plot for the algorithm slide | ☐ |
-| Chinmay | Run the server and dashboard; test with the simulator; connect the real ESP32 | ☐ |
-| Chinmay | Lead Tests A–D; run the analysis scripts; make the charts | ☐ |
-| All | Integration run-through; demo rehearsal; final slides; limitations | ☐ |
+| Rounded numeric estimate is 0% | Lowest category: 25% | White |
+| Above the empty visual state and below 37.5% | 25% | Gray |
+| 37.5% to below 62.5% | 50% | Blue |
+| 62.5% to below 87.5% | 75% | Green |
+| 87.5% and above | Full | Red |
 
-## Troubleshooting
-| Symptom | Fix |
+The category is a coarse label, not an exact percentage. The lowest firmware category is named `25%`, including when the bin is empty. The dashboard shows the numeric percentage separately. Its color follows the numeric estimate, so it can change before the confirmed firmware category does. `Full` is a visual status; there is no sound alarm.
+
+Invalid measurement cycles do not send fresh fill updates. If updates stop for more than 20 seconds, the dashboard marks the last reading as stale, pauses the wave animation, and uses a neutral color. Stale data can indicate a power, sensing, or network problem.
+
+## Dashboard Test Mode
+
+Open **Test mode** below the history chart.
+
+- **Live:** show real device data and optionally record the current reading with an arrangement and notes. Leave reference values blank unless independently measured.
+- **Simulation:** use a distance slider or Empty / 25% / 50% / 75% / Full presets without hardware. Empty and full references can be edited independently. Changing them recalculates the estimate and slider range.
+
+To use Simulation, teammates only need to run the Python server and open the dashboard. Browser simulation does not send readings to the server, modify ESP32 calibration, or write to the real measurement log. It has a separate temporary history. It does not test the physical sensor, Wi-Fi, averaging, or three-cycle category confirmation. Switch back to Live for hardware testing.
+
+Real readings are logged to `server/logs/readings.csv`; manually recorded observations go to `testing/observations.csv`. Both are ignored by Git. Selected test samples are published under `testing/`.
+
+## Basic Hardware Test Results
+
+The final simplified firmware was compiled, uploaded, and tested on **December 2, 2026**. The saved references remained 36.4 / 5.9 cm, and real Wi-Fi updates reached the server. These are short functional checks, with no ruler-based reference or measured trash volume.
+
+| Condition | Observed distance | Estimated fill | Finding |
+|---|---|---|---|
+| Empty bin | 35.7–37.6 cm | 0–2.3% | Estimate close to zero |
+| Approximately half-full arrangement, fixed setup | 22.3–23.4 cm | 42.6–46.3% | Five consecutive records reported 50% |
+| Near-full arrangement, last three records of follow-up hold | 7.7–8.2 cm | 92.3–94.1% | Three consecutive records reported Full |
+| Contents removed | 35.7–37.4 cm | 0–2.3% | Estimate returned close to zero |
+| One upright bottle | 15.7–16.7 cm | 64.7–67.7% | Demonstrated the limitation of single-point height estimation |
+
+The near-full test also showed lower estimates before the last three readings; it was not uniformly stable. All records in the conditions above had a valid-reading ratio of 1.00. This ratio means that echoes passed the firmware checks, not that the volume estimate was accurate.
+
+The [December 2 hardware record](testing/hardware_retest_2026-12-02.md) includes all captured intervals, setup movement, variability, and links to sample files. The [November 30 record](testing/functional_test_record_2026-11-30.md) covers the earlier firmware, including an upright/horizontal comparison and a power-disconnection/recovery check. Those earlier results are not presented as tests of the current firmware.
+
+The final scope keeps basic functional testing. Horizontal bottle retesting, ten-minute stability, wireless range, and further invalid-reading and power-recovery checks were not performed on the final firmware. No classification-accuracy, packet-loss, or deployment-scale performance claim is made.
+
+## Limitations and Possible Improvements
+
+A single fixed sensor detects surfaces within its beam. It cannot measure how trash is distributed across the whole bin. A tall bottle beneath it can produce a high estimate while the rest of the bin is mostly empty. Repeated averaging reduces some temporal noise but cannot resolve this spatial limitation.
+
+Uneven or angled surfaces and sensor movement can change the readings. The prototype uses USB power and a local Wi-Fi connection. It sends plain HTTP to a local server and is intended for a classroom prototype. The server keeps recent state in memory; CSV files remain after restart.
+
+A future version could sample several regions using multiple sensors or a scanning mount, then combine those measurements. That would provide broader surface coverage, while still requiring validation against independently measured conditions.
+
+## Repository Guide
+
+| Path | Contents |
 |---|---|
-| Distance is always NaN / "no valid readings" | Check TRIG/ECHO pins and the divider. The sensor needs 5 V unless it's the P version |
-| Readings jump in an empty bin | Wall echoes: center the sensor, aim it straight down, try a wider bin |
-| ESP32 never connects | It needs a 2.4 GHz WPA2-Personal network (not eduroam); check the SSID and password |
-| "POST failed: -1" | Wrong `SERVER_URL` IP, laptop firewall, or the laptop is on a different network |
-| Dashboard empty but the ESP32 says it sent | You opened a different server/port; check the server console for lines |
-| Level stuck at 25% | Calibration was done with trash inside, or the empty/full values were swapped. Type `s`, then `r`, and recalibrate |
+| `firmware/SmartBin/SmartBin.ino` | Final ESP32 firmware |
+| `firmware/SmartBin/local_config.example.h` | Configuration template without real credentials |
+| `server/server.py` | Python HTTP server, history, and CSV recording |
+| `server/dashboard.html` | Live dashboard and browser simulation |
+| `START_HERE.md` | Step-by-step setup guide |
+| `testing/hardware_retest_2026-12-02.md` | Current firmware's basic hardware test record |
+| `testing/retest_*.json` | Selected December 2 server samples |
+| `testing/functional_test_record_2026-11-30.md` | Earlier firmware's observations |
+| `testing/baselines/` | Archived earlier code, stored as text for comparison |
+| `testing/*simplification_checks_2026-12-02.md` | Software validation records |
+| `tools/simulate_bins.py` | Optional server-fed development simulator; stop it before real tests |
+| `testing/analyze_results.py`, `testing/link_and_stability_stats.py` | Optional analysis tools; independent labels or suitable logs are required |
+
+The browser's built-in Simulation mode is the simplest option for hardware-free dashboard use. The optional analysis tools are not evidence that extra experiments were completed.
