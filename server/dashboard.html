@@ -5,140 +5,431 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Smart Trash Bin Dashboard</title>
 <style>
-  :root { --bg:#f4f7f8; --card:#fff; --ink:#14213d; --muted:#6b7785; --line:#dde3e8;
-          --l25:#2a9d8f; --l50:#8ab17d; --l75:#e9a23b; --full:#d64545; --stale:#7a7a7a; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
-  header { padding:20px 28px; display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; }
-  h1 { margin:0; font-size:22px; }
-  .sub { color:var(--muted); font-size:14px; }
-  main { padding:0 28px 28px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
-  .card.stale { opacity:.75; border-color:var(--stale); }
-  .top { display:flex; justify-content:space-between; align-items:center; }
-  .name { font-weight:600; font-size:17px; }
-  .loc { color:var(--muted); font-size:13px; }
-  .badge { font-weight:700; padding:6px 12px; border-radius:999px; color:#fff; font-size:15px; }
-  .tank { margin:16px 0 10px; height:150px; width:90px; border:3px solid var(--ink); border-top:none; border-radius:0 0 10px 10px;
-          position:relative; overflow:hidden; background:#fafbfc; }
-  .fill { position:absolute; bottom:0; left:0; right:0; transition:height .6s ease, background .6s; }
-  .tick { position:absolute; left:0; right:0; border-top:1px dashed #c3ccd4; font-size:10px; color:var(--muted); padding-left:3px; z-index:1; }
-  .row { display:flex; gap:18px; align-items:flex-end; }
-  .stats { font-size:13px; line-height:1.8; color:var(--muted); }
-  .stats b { color:var(--ink); font-weight:600; }
-  .warn { margin-top:8px; padding:8px 10px; border-radius:8px; background:#fdecec; color:#9b1c1c; font-size:13px; font-weight:600; }
-  canvas { width:100%; height:70px; display:block; margin-top:8px; }
-  .empty { color:var(--muted); padding:40px; text-align:center; background:var(--card); border:1px dashed var(--line); border-radius:12px; }
-  details { margin-top:24px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; }
-  summary { cursor:pointer; font-weight:600; }
-  form { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin-top:12px; align-items:end; }
-  label { font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:4px; }
-  input, select, button { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:8px; }
-  button { background:var(--ink); color:#fff; border:none; cursor:pointer; }
-  #msg { font-size:13px; margin-top:10px; }
+  :root {
+    --ink: #263238;
+    --muted: #66747b;
+    --line: #dce3e7;
+    --red: #cf3f42;
+    --green: #378554;
+    --blue: #3979be;
+    --gray: #8b9299;
+    --tone: var(--gray);
+  }
+  * { box-sizing: border-box; font-weight: 400; }
+  body { margin: 0; background: #fbfcfd; color: var(--ink); font-family: "Times New Roman", Times, serif; font-size: 18px; }
+  header { max-width: 1440px; margin: auto; padding: 32px 5% 24px; display: flex; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 32px; margin: 0; }
+  .connection { display: flex; align-items: center; gap: 9px; font-size: 17px; }
+  .connection::before { content: ""; width: 8px; height: 8px; background: var(--gray); border-radius: 50%; }
+  .connection.live::before { background: var(--green); }
+  main { max-width: 1440px; margin: auto; padding: 38px 5% 24px; }
+  .dashboard { display: grid; grid-template-columns: minmax(0, 0.82fr) 104px minmax(0, 1.18fr); gap: 35px; align-items: center; }
+  .reading-panel { padding: 12px 0; }
+  .label { margin: 0; color: var(--muted); font-size: 18px; }
+  .fill-value { display: flex; align-items: baseline; gap: 7px; margin: 5px 0 4px; font-size: 100px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .fill-value span:last-child { font-size: 40px; }
+  .category { margin: 0 0 28px; color: var(--muted); font-size: 17px; }
+  dl { margin: 0; }
+  .metric { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; border-top: 1px solid var(--line); padding: 15px 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .timestamp { display: block; font-size: 15px; color: var(--muted); margin-top: 4px; }
+  .notice { min-height: 48px; margin: 14px 0 0; font-size: 16px; line-height: 1.45; color: var(--muted); }
+  .notice.warning { color: #9d3b3f; }
+  .levels { border-left: 1px solid var(--line); padding: 12px 0 12px 24px; }
+  .levels h2 { margin: 0 0 16px; color: var(--muted); font-size: 16px; text-align: center; }
+  .levels ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 13px; }
+  .level { color: var(--gray); border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .level svg { width: 43px; height: 52px; display: block; }
+  .level span { color: var(--ink); font-size: 17px; }
+  .level.active { background: white; border-color: currentColor; }
+  .level[data-state="full"] { color: var(--red); }
+  .level[data-state="75"] { color: var(--green); }
+  .level[data-state="50"] { color: var(--blue); }
+  .level[data-state="25"] { color: var(--gray); }
+  .level[data-state="0"] { color: #ffffff; }
+  .level[data-state="0"] svg { background: #b9c2c9; border-radius: 5px; }
+  .level[data-state="0"].active { border-color: #aeb8c0; background: #edf1f3; }
+  .bin-stage { align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 550px; padding: 26px; background: #f0f4f5; border-radius: 14px; }
+  .large-bin { width: min(100%, 390px); max-height: 440px; overflow: visible; }
+  .large-bin .bin-fill { transition: transform 1.2s ease-in-out, fill .5s ease; }
+  .wave { animation: water-wave 3.5s linear infinite; }
+  .water-still .wave { animation-play-state: paused; }
+  @keyframes water-wave { from { transform: translateX(0); } to { transform: translateX(-56px); } }
+  .stage-caption { margin: 26px 0 0; color: var(--muted); font-size: 18px; text-align: center; }
+  .stage-shadow { width: 55%; height: 12px; background: #dbe1e3; border-radius: 50%; margin-top: 14px; filter: blur(5px); }
+  .history { margin-top: 27px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .history-head { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
+  .history h2 { margin: 0; font-size: 18px; }
+  .history p { margin: 0; color: var(--muted); font-size: 15px; }
+  canvas { display: block; width: 100%; height: 95px; margin-top: 12px; }
+  details { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 20px; }
+  summary { cursor: pointer; font-size: 20px; }
+  .test-help { color: var(--muted); font-size: 16px; line-height: 1.5; }
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; align-items: end; }
+  label { display: flex; flex-direction: column; gap: 7px; font-size: 16px; }
+  input, select, button { font: inherit; font-weight: 400; border: 1px solid #bdc8cf; border-radius: 5px; background: white; color: var(--ink); padding: 10px; min-width: 0; }
+  button { cursor: pointer; background: #edf2f5; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+  .mode-buttons { display: flex; gap: 10px; margin: 18px 0; }
+  .mode-buttons button[aria-pressed="true"] { border-color: var(--blue); background: #e8f0f7; }
+  .connection.simulation::before { background: var(--blue); }
+  .simulation-panel { border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+  .calibration-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .slider-label { margin: 20px 0 10px; }
+  input[type="range"] { width: 100%; padding: 0; accent-color: var(--blue); }
+  .range-labels { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; color: var(--muted); margin-top: 6px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .presets button { flex: 1; min-width: 62px; }
+  .presets button[aria-pressed="true"] { border-color: var(--blue); background: #e8f0f7; }
+  #simulation-error { color: #9d3b3f; min-height: 20px; font-size: 16px; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; align-items: end; }
+  [hidden] { display: none !important; }
+  #test-message { font-size: 16px; min-height: 24px; margin: 14px 0 0; }
+  footer { margin-top: 20px; color: var(--muted); font-size: 15px; text-align: right; }
+  @media (max-width: 1050px) {
+    .dashboard { grid-template-columns: minmax(0, .9fr) 72px minmax(0, 1.1fr); gap: 22px; }
+    .levels { padding-left: 16px; }
+    .bin-stage { min-height: 510px; padding: 16px; }
+    .fill-value { font-size: 84px; }
+  }
+  @media (min-width: 581px) and (max-width: 900px) {
+    .metric { display: block; padding: 12px 0; }
+    dt { font-size: 16px; }
+    dd { text-align: left; margin-top: 5px; }
+    .fill-value { font-size: 72px; }
+    .fill-value span:last-child { font-size: 30px; }
+    .levels { padding-left: 10px; }
+    .level { padding: 6px 2px; }
+    .bin-stage { padding: 8px; }
+  }
+  @media (max-width: 580px) {
+    header { padding: 22px 22px 18px; flex-wrap: wrap; gap: 10px; }
+    h1 { font-size: 28px; }
+    main { padding: 22px; }
+    .dashboard { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .levels { border-left: 0; border-top: 1px solid var(--line); padding: 18px 0 0; }
+    .levels h2 { text-align: left; }
+    .levels ol { grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .level { padding: 6px 2px; }
+    .bin-stage { min-height: 400px; }
+    .large-bin { width: 260px; max-height: 330px; }
+    .stage-caption { margin-top: 12px; }
+    .fill-value { font-size: 88px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <symbol id="bin-icon" viewBox="0 0 120 150">
+    <path d="M48 23V12H72V23 M16 30H104 M28 47V134H92V47 M47 48V113 M73 48V113" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="square" stroke-linejoin="miter"/>
+  </symbol>
+</svg>
 <header>
-  <div><h1>🗑️ Smart Trash Bin – Fill Levels</h1>
-  <div class="sub">CS 578 Group 15 · ultrasonic sensor → ESP32 → Wi-Fi → this dashboard</div></div>
-  <div class="sub" id="clock">connecting…</div>
+  <h1>Smart Trash Bin</h1>
+  <div class="connection" id="connection" role="status">Waiting for device</div>
 </header>
 <main>
-  <div id="bins" class="grid"></div>
-
+  <section class="dashboard" aria-label="Trash bin monitoring">
+    <section class="reading-panel" aria-label="Sensor readings">
+      <p class="label" id="fill-label">Estimated fill</p>
+      <div class="fill-value"><span id="fill">—</span><span id="fill-unit">%</span></div>
+      <p class="category" id="category">Reported level: —</p>
+      <dl>
+        <div class="metric"><dt>Distance</dt><dd id="distance">—</dd></div>
+        <div class="metric"><dt>Last update</dt><dd><span id="age">—</span><time class="timestamp" id="timestamp"></time></dd></div>
+        <div class="metric"><dt>Wi-Fi signal</dt><dd id="wifi">—</dd></div>
+        <div class="metric"><dt>Valid readings</dt><dd id="valid">—</dd></div>
+      </dl>
+      <p class="notice" id="notice" role="status">Waiting for the first reading.</p>
+    </section>
+    <aside class="levels" aria-label="Fill level color guide">
+      <h2>Levels</h2>
+      <ol>
+        <li class="level" data-state="full"><svg aria-hidden="true"><use href="#bin-icon"/></svg><span>Full</span></li>
+        <li class="level" data-state="75"><svg aria-hidden="true"><use href="#bin-icon"/></svg><span>75%</span></li>
+        <li class="level" data-state="50"><svg aria-hidden="true"><use href="#bin-icon"/></svg><span>50%</span></li>
+        <li class="level" data-state="25"><svg aria-hidden="true"><use href="#bin-icon"/></svg><span>25%</span></li>
+        <li class="level" data-state="0"><svg aria-hidden="true"><use href="#bin-icon"/></svg><span>0%</span></li>
+      </ol>
+    </aside>
+    <section class="bin-stage" aria-label="Bin fill visualization">
+      <svg class="large-bin" id="large-bin" viewBox="0 0 120 150" role="img" aria-label="Waiting for a fill reading">
+        <defs><clipPath id="inside-bin"><rect x="32" y="44" width="56" height="86"/></clipPath></defs>
+        <rect x="32" y="44" width="56" height="86" fill="white"/>
+        <g clip-path="url(#inside-bin)">
+          <g class="bin-fill" id="bin-fill" style="transform:translateY(130px)" fill="#8b9299" visibility="hidden">
+            <path class="wave" d="M-56 0 Q-42 -2 -28 0 T0 0 T28 0 T56 0 T84 0 T112 0 T140 0 T168 0 T196 0 V150 H-56 Z"/>
+          </g>
+        </g>
+        <g class="bin-outline" id="bin-outline" style="color:#52616b"><use href="#bin-icon"/></g>
+      </svg>
+      <div class="stage-shadow" aria-hidden="true"></div>
+      <p class="stage-caption" id="stage-caption">Waiting for device</p>
+    </section>
+  </section>
+  <section class="history" aria-label="Recent fill history">
+    <div class="history-head"><h2 id="history-title">Fill history</h2><p id="history-label">Recent readings</p></div>
+    <canvas id="history" width="1200" height="130" role="img" aria-label="No fill history yet"></canvas>
+  </section>
   <details>
-    <summary>Test mode – record a sample (ground truth vs. reported)</summary>
-    <form id="testForm">
-      <label>Bin <select id="t_bin"></select></label>
-      <label>Trial #<input id="t_trial" type="number" value="1" min="1"></label>
-      <label>Trash arrangement
-        <select id="t_arr">
-          <option>flat</option><option>piled-center</option><option>piled-side</option>
-          <option>bulky-items</option><option>bag-crumpled</option><option>soft-fabric</option>
-        </select></label>
-      <label>True level
-        <select id="t_level"><option>25%</option><option>50%</option><option>75%</option><option>Full</option></select></label>
-      <label>True fill % (measured)<input id="t_pct" type="number" step="1" placeholder="e.g. 48"></label>
-      <label>Notes<input id="t_notes" placeholder="optional"></label>
-      <button type="submit">Record sample</button>
-    </form>
-    <div id="msg"></div>
-  </details>
-</main>
-
-<script>
-const COLORS = {"25%":"var(--l25)","50%":"var(--l50)","75%":"var(--l75)","Full":"var(--full)"};
-const RAW = {"25%":"#2a9d8f","50%":"#8ab17d","75%":"#e9a23b","Full":"#d64545"};
-let staleAfter = 20;
-
-function fmtAge(s){ if(s<60) return Math.round(s)+" s ago"; if(s<3600) return Math.round(s/60)+" min ago"; return (s/3600).toFixed(1)+" h ago"; }
-function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-
-function card(b){
-  const color = b.stale ? "var(--stale)" : (COLORS[b.level] || "var(--stale)");
-  const pct = Math.max(0, Math.min(100, Number(b.fill_pct)||0));
-  const ticks = [25,50,75].map(t=>`<div class="tick" style="bottom:${t}%">${t}</div>`).join("");
-  const sig = b.rssi>-60?"strong":b.rssi>-75?"ok":"weak";
-  return `<div class="card ${b.stale?'stale':''}">
-    <div class="top"><div><div class="name">${esc(b.bin_id)}</div><div class="loc">${esc(b.location)}</div></div>
-      <div class="badge" style="background:${color}">${b.stale?'STALE':esc(b.level)}</div></div>
-    <div class="row">
-      <div class="tank">${ticks}<div class="fill" style="height:${pct}%;background:${color}"></div></div>
-      <div class="stats">
-        Estimated fill: <b>${pct.toFixed(0)}%</b><br>
-        Distance: <b>${Number(b.distance_cm).toFixed(1)} cm</b><br>
-        Last update: <b>${fmtAge(b.age_s)}</b><br>
-        <span title="${esc(b.last_update_iso)}">${esc(b.last_update_iso)}</span><br>
-        Wi-Fi: <b>${b.rssi} dBm</b> (${sig})<br>
-        Valid pings: <b>${Math.round((b.valid_ratio||0)*100)}%</b> · Missed pkts: <b>${b.missed_packets}</b>
-      </div>
+    <summary>Test mode</summary>
+    <div class="mode-buttons" aria-label="Data source">
+      <button id="live-mode" type="button" aria-pressed="true">Live</button>
+      <button id="simulation-mode" type="button" aria-pressed="false">Simulation</button>
     </div>
-    ${b.stale?`<div class="warn">⚠ No data for ${fmtAge(b.age_s).replace(' ago','')} – shown level may be out of date (threshold ${staleAfter}s)</div>`:''}
-    ${!b.stale && b.level==='Full'?`<div class="warn">Needs emptying</div>`:''}
-    <canvas id="c_${esc(b.bin_id)}" width="600" height="140"></canvas>
-  </div>`;
+    <section id="simulation-panel" class="simulation-panel" aria-label="Browser simulation" hidden>
+      <p class="test-help">Use a simulated distance without hardware. Simulation stays in this browser and is not saved as a live test sample.</p>
+      <div class="calibration-inputs">
+        <label>Empty distance (cm)<input id="sim-empty" type="number" min="5.1" max="400" step="0.1" value="36.4"></label>
+        <label>Full reference (cm)<input id="sim-full" type="number" min="5" max="399" step="0.1" value="5.9"></label>
+      </div>
+      <label class="slider-label" for="sim-distance">Simulated distance: <output id="sim-distance-value">21.15 cm</output></label>
+      <input id="sim-distance" type="range" min="5.9" max="36.4" step="0.01" value="21.15">
+      <div class="range-labels"><span id="sim-full-label">5.9 cm · Full</span><span id="sim-empty-label">36.4 cm · Empty</span></div>
+      <div class="presets" aria-label="Simulated fill presets">
+        <button type="button" data-fill="0" aria-pressed="false">Empty</button>
+        <button type="button" data-fill="25" aria-pressed="false">25%</button>
+        <button type="button" data-fill="50" aria-pressed="true">50%</button>
+        <button type="button" data-fill="75" aria-pressed="false">75%</button>
+        <button type="button" data-fill="100" aria-pressed="false">Full</button>
+      </div>
+      <p id="simulation-error" role="alert"></p>
+    </section>
+    <p class="test-help" id="live-test-help">Save an observation of the current live reading. Reference values are optional; leave them blank when not measured.</p>
+    <form id="test-form"><fieldset id="live-fields">
+      <label>Trial<input id="test-trial" type="number" min="1" step="1" value="1" required></label>
+      <label>Arrangement<select id="test-arrangement"><option value="upright">Bottle upright</option><option value="horizontal">Bottle horizontal</option><option value="flat">Flat surface</option><option value="piled-center">Piled in center</option><option value="piled-side">Piled at side</option><option value="other">Other</option></select></label>
+      <label>Reference level (optional)<select id="test-level"><option value="">Not measured</option><option>25%</option><option>50%</option><option>75%</option><option>Full</option></select></label>
+      <label>Reference fill % (optional)<input id="test-percent" type="number" min="0" max="100" step="0.1" placeholder="Not measured"></label>
+      <label>Notes<input id="test-notes" maxlength="500" placeholder="Optional"></label>
+      <button id="record-sample" type="submit" disabled>Record sample</button>
+    </fieldset></form>
+    <p id="test-message" role="status"></p>
+  </details>
+  <footer id="page-time">Connecting to server…</footer>
+</main>
+<script>
+const COLORS = {full: '#cf3f42', '75': '#378554', '50': '#3979be', '25': '#8b9299', '0': '#ffffff'};
+const byId = id => document.getElementById(id);
+let lastReading = null;
+let receivedAt = 0;
+let mode = 'live';
+let refreshing = false;
+let simulationHistory = [];
+let simulationTime = Date.now();
+
+function ageText(seconds) {
+  if (seconds < 60) return Math.round(seconds) + ' s ago';
+  if (seconds < 3600) return Math.round(seconds / 60) + ' min ago';
+  return (seconds / 3600).toFixed(1) + ' h ago';
 }
 
-async function drawHistory(id){
-  const r = await fetch(`/api/history?bin_id=${encodeURIComponent(id)}&n=120`); const h = await r.json();
-  const cv = document.getElementById("c_"+id); if(!cv) return;
-  const g = cv.getContext("2d"), W=cv.width, H=cv.height; g.clearRect(0,0,W,H);
-  g.strokeStyle="#dde3e8"; g.lineWidth=1;
-  [25,50,75].forEach(t=>{ const y=H-(t/100)*H; g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); });
-  const p = h.points; if(p.length<2) return;
-  g.strokeStyle="#14213d"; g.lineWidth=3; g.beginPath();
-  p.forEach((pt,i)=>{ const x=i/(p.length-1)*W, y=H-(Math.max(0,Math.min(100,pt.fill_pct))/100)*(H-6)-3; i?g.lineTo(x,y):g.moveTo(x,y); });
-  g.stroke();
+function showReading(reading, offline = false) {
+  const available = reading && Number.isFinite(reading.fill_pct) && Number.isFinite(reading.distance_cm)
+    && reading.distance_cm > 0 && reading.fill_pct >= 0 && reading.fill_pct <= 100;
+  const simulated = mode === 'simulation';
+  const stale = !simulated && available && (reading.stale || offline);
+  const percent = available ? reading.fill_pct : 0;
+  const state = Math.round(percent) === 0 ? '0' : percent >= 87.5 ? 'full' : percent >= 62.5 ? '75' : percent >= 37.5 ? '50' : '25';
+  const tone = stale || !available ? '#89939b' : COLORS[state];
+  byId('connection').textContent = simulated ? 'Simulation' : offline ? 'Server offline' : !available ? 'Waiting for device' : stale ? 'Data outdated' : 'Live';
+  byId('connection').classList.toggle('live', !simulated && !!available && !stale);
+  byId('connection').classList.toggle('simulation', simulated);
+  byId('fill-label').textContent = simulated ? 'Simulated fill' : stale ? 'Last known fill' : 'Estimated fill';
+  byId('fill').textContent = available ? Math.round(percent) : '—';
+  byId('fill-unit').hidden = !available;
+  byId('category').textContent = (simulated ? 'Simulated level: ' : 'Reported level: ') + (available ? reading.level : '—');
+  byId('distance').textContent = available ? reading.distance_cm.toFixed(simulated ? 2 : 1) + ' cm' : '—';
+  const age = available ? reading.age_s + (offline ? (Date.now() - receivedAt) / 1000 : 0) : 0;
+  byId('age').textContent = simulated ? 'Browser input' : available ? ageText(age) : '—';
+  byId('timestamp').textContent = available ? reading.last_update_iso || '' : '';
+  const rssi = available && Number.isFinite(reading.rssi) ? reading.rssi : null;
+  byId('wifi').textContent = simulated ? 'Not used' : rssi === null ? '—' : rssi + ' dBm · ' + (rssi > -60 ? 'Strong' : rssi > -75 ? 'Fair' : 'Weak');
+  byId('valid').textContent = simulated ? 'Not measured' : available && Number.isFinite(reading.valid_ratio) ? Math.round(reading.valid_ratio * 100) + '%' : '—';
+  byId('notice').textContent = simulated ? (available ? 'Simulated distance using the calibration in Test mode.' : 'Enter valid calibration values in Test mode.') : offline ? 'Cannot reach the server. Displayed readings may be out of date.'
+    : !available ? 'Waiting for the first valid reading.'
+    : stale ? 'No recent data. These are the last received readings.'
+    : reading.level === 'Full' ? 'Full reference reached. Ready for collection.' : 'Receiving measurements from the sensor.';
+  byId('notice').classList.toggle('warning', !!stale || offline);
+  byId('record-sample').disabled = simulated || !available || !!stale || offline;
+  const waterY = percent >= 100 ? 42 : 130 - 86 * percent / 100;
+  byId('bin-fill').style.transform = 'translateY(' + waterY + 'px)';
+  byId('bin-fill').setAttribute('visibility', available && percent > 0 ? 'visible' : 'hidden');
+  byId('large-bin').classList.toggle('water-still', !!stale || !available);
+  byId('bin-fill').setAttribute('fill', tone);
+  byId('bin-outline').style.color = '#52616b';
+  byId('large-bin').setAttribute('aria-label', !available ? 'Waiting for a fill reading'
+    : (simulated ? 'Simulated ' : stale ? 'Last known ' : '') + Math.round(percent) + ' percent fill');
+  byId('stage-caption').textContent = !available ? (simulated ? 'Check simulation settings' : 'Waiting for device') : stale ? 'Last known fill · Data outdated'
+    : (simulated ? 'Simulation · ' : '') + (state === '0' ? 'Empty' : Math.round(percent) + '% fill');
+  document.querySelectorAll('.level').forEach(item => {
+    const active = !!available && !stale && item.dataset.state === state;
+    item.classList.toggle('active', active);
+    if (active) item.setAttribute('aria-current', 'true');
+    else item.removeAttribute('aria-current');
+  });
 }
 
-async function refresh(){
-  try{
-    const r = await fetch("/api/bins"); const d = await r.json(); staleAfter = d.stale_after_s;
-    const el = document.getElementById("bins");
-    el.innerHTML = d.bins.length ? d.bins.map(card).join("") :
-      `<div class="empty">Waiting for the first update from an ESP32…<br><small>Check SERVER_URL in the firmware points at this laptop's IP.</small></div>`;
-    d.bins.forEach(b=>drawHistory(b.bin_id));
-    const sel = document.getElementById("t_bin"), cur = sel.value;
-    sel.innerHTML = d.bins.map(b=>`<option ${b.bin_id===cur?'selected':''}>${esc(b.bin_id)}</option>`).join("");
-    document.getElementById("clock").textContent = "Updated " + new Date().toLocaleTimeString() + " · " + d.bins.length + " bin(s)";
-  }catch(e){ document.getElementById("clock").textContent = "⚠ dashboard server unreachable"; }
+function drawHistory(points) {
+  byId('history-title').textContent = mode === 'simulation' ? 'Simulation history' : 'Fill history';
+  const canvas = byId('history');
+  const context = canvas.getContext('2d');
+  const width = canvas.width, height = canvas.height;
+  context.clearRect(0, 0, width, height);
+  context.strokeStyle = '#e1e7ea';
+  context.lineWidth = 1;
+  [0, 25, 50, 75, 100].forEach(percent => {
+    const y = 6 + (100 - percent) / 100 * (height - 12);
+    context.beginPath(); context.moveTo(0, y); context.lineTo(width, y); context.stroke();
+  });
+  const valid = points.filter(point => Number.isFinite(point.fill_pct));
+  byId('history-label').textContent = valid.length ? 'Latest ' + valid.length + (valid.length === 1 ? ' reading' : ' readings') : 'No history yet';
+  canvas.setAttribute('aria-label', valid.length ? 'Fill history, ' + valid.length + ' recorded readings' : 'No fill history yet');
+  if (!valid.length) return;
+  context.strokeStyle = '#627a89'; context.fillStyle = '#627a89'; context.lineWidth = 2.5;
+  const firstTime = valid[0].t, span = valid[valid.length - 1].t - firstTime;
+  const xPosition = point => span > 0 ? (point.t - firstTime) / span * width : width / 2;
+  const yPosition = point => 6 + (100 - Math.max(0, Math.min(100, point.fill_pct))) / 100 * (height - 12);
+  if (valid.length === 1) {
+    context.beginPath(); context.arc(xPosition(valid[0]), yPosition(valid[0]), 3, 0, Math.PI * 2); context.fill();
+    return;
+  }
+  context.beginPath();
+  valid.forEach((point, index) => index ? context.lineTo(xPosition(point), yPosition(point)) : context.moveTo(xPosition(point), yPosition(point)));
+  context.stroke();
 }
 
-document.getElementById("testForm").addEventListener("submit", async e=>{
-  e.preventDefault();
-  const body = { bin_id: t_bin.value, trial: Number(t_trial.value), arrangement: t_arr.value,
-                 true_level: t_level.value, true_fill_pct: t_pct.value, notes: t_notes.value };
-  const r = await fetch("/api/test_sample",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-  const d = await r.json(); const m = document.getElementById("msg");
-  if(r.ok){ const ok = d.recorded.reported_level===body.true_level;
-    m.innerHTML = `${ok?'✅':'❌'} Trial ${body.trial}: true <b>${body.true_level}</b>, reported <b>${d.recorded.reported_level}</b> (${Number(d.recorded.reported_fill_pct).toFixed(0)}%) – saved to testing/results.csv`;
-    t_trial.value = Number(t_trial.value)+1;
-  } else m.textContent = "Not recorded: " + d.error;
+function simulationSettings() {
+  const empty = Number(byId('sim-empty').value);
+  const full = Number(byId('sim-full').value);
+  const valid = Number.isFinite(empty) && Number.isFinite(full) && full >= 5 && empty <= 400 && empty > full;
+  byId('simulation-error').textContent = valid ? '' : 'Use a full reference of at least 5 cm and a larger empty distance, up to 400 cm.';
+  byId('sim-distance').disabled = !valid;
+  document.querySelectorAll('[data-fill]').forEach(button => button.disabled = !valid);
+  return valid ? {empty, full} : null;
+}
+
+function showSimulation(addPoint = true) {
+  const settings = simulationSettings();
+  if (!settings) { showReading(null); drawHistory([]); return; }
+  const slider = byId('sim-distance');
+  slider.min = settings.full;
+  slider.max = settings.empty;
+  const distance = Math.max(settings.full, Math.min(settings.empty, Number(slider.value)));
+  slider.value = distance;
+  const percent = Math.max(0, Math.min(100, (settings.empty - distance) / (settings.empty - settings.full) * 100));
+  const level = percent < 37.5 ? '25%' : percent < 62.5 ? '50%' : percent < 87.5 ? '75%' : 'Full';
+  if (addPoint) {
+    simulationTime = Date.now();
+    simulationHistory.push({t: simulationTime / 1000, fill_pct: percent});
+    simulationHistory = simulationHistory.slice(-120);
+  }
+  byId('sim-distance-value').textContent = distance.toFixed(2) + ' cm';
+  byId('sim-full-label').textContent = settings.full + ' cm · Full';
+  byId('sim-empty-label').textContent = settings.empty + ' cm · Empty';
+  document.querySelectorAll('[data-fill]').forEach(button => {
+    button.setAttribute('aria-pressed', String(Math.abs(percent - Number(button.dataset.fill)) < 0.1));
+  });
+  showReading({distance_cm: distance, fill_pct: percent, level,
+    age_s: 0, last_update_iso: new Date(simulationTime).toLocaleTimeString(), stale: false});
+  drawHistory(simulationHistory);
+  byId('page-time').textContent = 'Simulation · Browser only';
+}
+
+function setMode(nextMode) {
+  mode = nextMode;
+  const simulated = mode === 'simulation';
+  byId('live-mode').setAttribute('aria-pressed', String(!simulated));
+  byId('simulation-mode').setAttribute('aria-pressed', String(simulated));
+  byId('simulation-panel').hidden = !simulated;
+  byId('live-test-help').hidden = simulated;
+  byId('test-form').hidden = simulated;
+  byId('live-fields').disabled = simulated;
+  byId('test-message').textContent = '';
+  if (simulated) showSimulation();
+  else { showReading(null); drawHistory([]); refresh(); }
+}
+
+byId('live-mode').addEventListener('click', () => setMode('live'));
+byId('simulation-mode').addEventListener('click', () => setMode('simulation'));
+byId('sim-distance').addEventListener('input', () => { if (mode === 'simulation') showSimulation(); });
+['sim-empty', 'sim-full'].forEach(id => byId(id).addEventListener('input', () => {
+  simulationHistory = [];
+  if (mode === 'simulation') showSimulation();
+}));
+document.querySelectorAll('[data-fill]').forEach(button => button.addEventListener('click', () => {
+  if (mode !== 'simulation') return;
+  const settings = simulationSettings();
+  if (!settings) return;
+  byId('sim-distance').value = settings.empty - Number(button.dataset.fill) / 100 * (settings.empty - settings.full);
+  showSimulation();
+}));
+
+async function refresh() {
+  if (mode === 'simulation') { showSimulation(false); return; }
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    const response = await fetch('/api/bins');
+    if (!response.ok) throw new Error('Server unavailable');
+    const data = await response.json();
+    if (mode !== 'live') return;
+    lastReading = data.bins.find(bin => bin.bin_id === 'bin-1') || data.bins[0] || null;
+    receivedAt = Date.now();
+    showReading(lastReading);
+    byId('page-time').textContent = 'Page updated ' + new Date().toLocaleTimeString();
+    if (lastReading) {
+      try {
+        const response = await fetch('/api/history?bin_id=' + encodeURIComponent(lastReading.bin_id) + '&n=120');
+        if (!response.ok) throw new Error('History unavailable');
+        const data = await response.json();
+        if (mode === 'live') drawHistory(data.points);
+      } catch (error) {
+        if (mode === 'live') { drawHistory([]); byId('history-label').textContent = 'History unavailable'; }
+      }
+    } else drawHistory([]);
+  } catch (error) {
+    if (mode === 'live') {
+      showReading(lastReading, true);
+      byId('page-time').textContent = 'Server connection unavailable';
+    }
+  } finally { refreshing = false; }
+}
+let recording = false;
+byId('test-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (mode !== 'live' || recording || !lastReading || byId('record-sample').disabled) return;
+  recording = true;
+  const button = byId('record-sample');
+  button.textContent = 'Saving…';
+  const body = {
+    bin_id: lastReading.bin_id,
+    trial: Number(byId('test-trial').value),
+    arrangement: byId('test-arrangement').value,
+    true_level: byId('test-level').value,
+    true_fill_pct: byId('test-percent').value,
+    notes: byId('test-notes').value
+  };
+  try {
+    const response = await fetch('/api/test_sample', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not save the sample.');
+    byId('test-message').textContent = 'Trial ' + body.trial + ' saved. Reported fill: ' + Number(data.recorded.reported_fill_pct).toFixed(1) + '%.';
+    byId('test-trial').value = body.trial + 1;
+  } catch (error) {
+    byId('test-message').textContent = 'Not saved: ' + error.message;
+  } finally {
+    recording = false;
+    button.textContent = 'Record sample';
+  }
 });
-
-refresh(); setInterval(refresh, 2000);
+showReading(null);
+drawHistory([]);
+refresh();
+setInterval(refresh, 2000);
 </script>
 </body>
 </html>
