@@ -1,4 +1,4 @@
-[Download Project Summary (PDF)](https://github.com/SparshMody/CS578/raw/refs/heads/main/CS578_Project_Summary.pdf)
+[Download Project Summary (PDF)](https://github.com/SparshMody/CS578/raw/refs/heads/main/CS578_smart bin.pdf)
 
 [Download Source Code (ZIP)](https://github.com/SparshMody/CS578/raw/refs/heads/main/CS578_Source_Code.zip)
 
