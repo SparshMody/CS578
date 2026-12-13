@@ -1,7 +1,3 @@
-[Download Project Summary (PDF)]([https://github.com/SparshMody/CS578/raw/refs/heads/main/CS578_smart bin.pdf](https://github.com/SparshMody/CS578/blob/main/CS578%20smart%20bin.pdf))
-
-[Download Source Code (ZIP)](https://github.com/SparshMody/CS578/raw/refs/heads/main/CS578_Source_Code.zip)
-
 # Wireless Smart Trash Bin Fill-Level Monitoring System
 
 CS 578 · Group 15
